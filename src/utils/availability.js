@@ -81,14 +81,14 @@ export function getAvailableSlots(availability, bookings, dateISO, duration, now
   return slots;
 }
 
-export function getDaySlots(availability, dateISO) {
+export function getDaySlots(availability, dateISO, duration) {
   if (isDateBlocked(availability, dateISO)) return [];
 
-  const { weekly, slotMinutes } = availability;
+  const { weekly, breakMinutes = 0 } = availability;
   const slots = [];
   for (const interval of weekly[getWeekDay(dateISO)] ?? []) {
     const intervalEnd = toMinutes(interval.to);
-    for (let start = toMinutes(interval.from); start + slotMinutes <= intervalEnd; start += slotMinutes) {
+    for (let start = toMinutes(interval.from); start + duration <= intervalEnd; start += duration + breakMinutes) {
       slots.push(toTime(start));
     }
   }

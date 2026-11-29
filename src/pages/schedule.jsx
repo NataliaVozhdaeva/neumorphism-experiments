@@ -6,8 +6,18 @@ import Nav from '../components/nav';
 import Input from '../components/input';
 import Select from '../components/select';
 import SlotCalendar from '../components/slotCalendar';
+import OptionChips from '../components/optionChips';
 import { useAuth } from '../context/authContext';
-import { ACTIVE_BOOKING_STATUSES, getDaySlots, toTime, WEEK_DAYS, WORK_DAYS } from '../utils/availability';
+import {
+  ACTIVE_BOOKING_STATUSES,
+  getDaySlots,
+  toMinutes,
+  toTime,
+  WEEK_DAYS,
+  WORK_DAYS,
+  SLOT_DURATION_OPTIONS,
+  BREAK_OPTIONS,
+} from '../utils/availability';
 import '../styles/profile.css';
 import '../styles/schedule.css';
 
@@ -23,6 +33,7 @@ function Schedule() {
   const [availability, setAvailability] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [error, setError] = useState('');
+  const [selectedDuration, setSelectedDuration] = useState(null);
   const [hours, setHours] = useState(Object.fromEntries(WEEK.map((day) => [day, { from: '', to: '' }])));
 
   const weekdayOptions = WEEK.map((weekday) => ({ value: weekday, label: weekday }));
@@ -88,6 +99,22 @@ function Schedule() {
     }
   };
 
+  const handleSettingsChange = async (settings) => {
+    setError('');
+    try {
+      setAvailability(await bookingsApi.saveSettings(settings));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDurationsChange = (next) => {
+    if (next.length === 0) {
+      next = [60];
+    }
+    handleSettingsChange({ slotDurations: [...next].sort((a, b) => a - b) });
+  };
+
   useEffect(() => {
     if (!isPartner) return;
     Promise.all([bookingsApi.getMyAvailability(), bookingsApi.getMyBookings()])
@@ -98,21 +125,29 @@ function Schedule() {
       .catch((err) => setError(err.message));
   }, [isPartner]);
 
-  const handleToggle = async (slot, blockedSlot) => {
+  const handleToggle = async (slot, blockedRanges) => {
     setError('');
     try {
-      if (blockedSlot) await bookingsApi.unblockSlot(blockedSlot.id);
-      else await bookingsApi.blockSlot({ date, start: slot });
+      if (blockedRanges.length > 0) {
+        // Строго по очереди: mock каждый раз перезаписывает пользователя целиком
+        for (const range of blockedRanges) await bookingsApi.unblockRange(range.id);
+      } else {
+        await bookingsApi.blockRange({ date, from: slot, to: toTime(toMinutes(slot) + duration) });
+      }
       setAvailability(await bookingsApi.getMyAvailability());
     } catch (err) {
       setError(err.message);
     }
   };
 
-  const daySlots = availability ? getDaySlots(availability, date) : [];
-  const bookedStarts = bookings
-    .filter((booking) => booking.date === date && ACTIVE_BOOKING_STATUSES.includes(booking.status))
-    .map((booking) => booking.start);
+  const offeredDurations = availability?.slotDurations ?? [60];
+  // Если выбранную длительность убрали из настроек, берём первую из оставшихся
+  const duration = offeredDurations.includes(selectedDuration) ? selectedDuration : offeredDurations[0];
+  const breakMinutes = availability?.breakMinutes ?? 0;
+
+  const daySlots = availability ? getDaySlots(availability, date, duration) : [];
+  const dayBlockedRanges = (availability?.blockedRanges ?? []).filter((range) => range.date === date);
+  const dayBookings = bookings.filter((booking) => booking.date === date && ACTIVE_BOOKING_STATUSES.includes(booking.status));
 
   return (
     <div className='profile contentContainer'>
@@ -121,120 +156,159 @@ function Schedule() {
         <>
           <h1 className='title title--main'>{user.firstName}'s schedule</h1>
           <p>Create a schedule that allows your customers to make appointments.</p>
-
           <div className='content'>
             <button className='btn showSchedule' type='button' onClick={() => setIsScheduleOpen((prev) => !prev)}>
               {isScheduleOpen ? 'Hide schedule' : 'Show schedule'}
             </button>
             {isScheduleOpen && (
-              <div className='schedule-editor'>
-                <form onSubmit={handleSave}>
-                  <div className='schedule-input-container'>
-                    <Select className='select-WEEK' options={weekdayOptions} value={daySchedule} onChange={setDaySchedule} placeholder='Set a day' />
+              <div className='schedule-row'>
+                <div className='schedule-editor'>
+                  <form onSubmit={handleSave}>
+                    <div className='schedule-input-container'>
+                      <Select
+                        className='select-WEEK'
+                        options={weekdayOptions}
+                        value={daySchedule}
+                        onChange={setDaySchedule}
+                        placeholder='Set a day'
+                      />
 
-                    {daySchedule && (
-                      <>
-                        <div className='schedule-input-wrapper'>
-                          <Input
-                            className='schedule-input'
-                            type='text'
-                            placeholder='From'
-                            min='0'
-                            max='24'
-                            value={hours[daySchedule].from}
-                            onChange={(e) => handleHoursChange('from', e.target.value)}
-                          />
-                          <span> — </span>
-                          <Input
-                            className='schedule-input'
-                            type='text'
-                            placeholder='To'
-                            min='0'
-                            max='24'
-                            value={hours[daySchedule].to}
-                            onChange={(e) => handleHoursChange('to', e.target.value)}
-                          />
-                        </div>
-                        <div className='checkbox-container'>
-                          <label className='everyDayCheckbox-label schedule-hint'>
+                      {daySchedule && (
+                        <>
+                          <div className='schedule-input-wrapper'>
                             <Input
-                              className='checkbox everyDayCheckbox'
-                              type='checkbox'
-                              hidden
-                              checked={applyTo === 'wholeweek'}
-                              onChange={(e) => (e.target.checked ? setApplyTo('wholeweek') : setApplyTo('none'))}></Input>
-                            <span className='checkbox-custom'></span>
-                            <span>Apply to the whole week</span>
-                          </label>
-                          <label className='everyWeekDayCheckbox-label schedule-hint'>
+                              className='schedule-input'
+                              type='text'
+                              placeholder='From'
+                              min='0'
+                              max='24'
+                              value={hours[daySchedule].from}
+                              onChange={(e) => handleHoursChange('from', e.target.value)}
+                            />
+                            <span> — </span>
                             <Input
-                              className='checkbox everyWeekDayCheckbox'
-                              type='checkbox'
-                              hidden
-                              checked={applyTo === 'weekdays'}
-                              onChange={(e) => (e.target.checked ? setApplyTo('weekdays') : setApplyTo('none'))}></Input>
-                            <span className='checkbox-custom'></span>
-                            <span>Apply to all weekdays</span>
-                          </label>
+                              className='schedule-input'
+                              type='text'
+                              placeholder='To'
+                              min='0'
+                              max='24'
+                              value={hours[daySchedule].to}
+                              onChange={(e) => handleHoursChange('to', e.target.value)}
+                            />
+                          </div>
+                          <div className='checkbox-container'>
+                            <label className='everyDayCheckbox-label schedule-hint'>
+                              <Input
+                                className='checkbox everyDayCheckbox'
+                                type='checkbox'
+                                hidden
+                                checked={applyTo === 'wholeweek'}
+                                onChange={(e) => (e.target.checked ? setApplyTo('wholeweek') : setApplyTo('none'))}></Input>
+                              <span className='checkbox-custom'></span>
+                              <span>Apply to the whole week</span>
+                            </label>
+                            <label className='everyWeekDayCheckbox-label schedule-hint'>
+                              <Input
+                                className='checkbox everyWeekDayCheckbox'
+                                type='checkbox'
+                                hidden
+                                checked={applyTo === 'weekdays'}
+                                onChange={(e) => (e.target.checked ? setApplyTo('weekdays') : setApplyTo('none'))}></Input>
+                              <span className='checkbox-custom'></span>
+                              <span>Apply to all weekdays</span>
+                            </label>
 
-                          <span className='hint-text'>You can change it any time and for any day</span>
-                        </div>
+                            <span className='hint-text'>You can change it any time and for any day</span>
+                          </div>
 
-                        <Btn className='submitDaySchedule btn-green' type='submit'>
-                          Add a slot
-                        </Btn>
-                      </>
-                    )}
+                          <Btn className='submitDaySchedule btn-green' type='submit'>
+                            Add a slot
+                          </Btn>
+                        </>
+                      )}
 
-                    {error && <p className='error'>{error}</p>}
-                  </div>
-                </form>
-                {availability &&
-                  WEEK.map((weekday, index) => {
-                    const key = WEEK_DAYS[index];
-                    const slots = availability.weekly[key];
+                      {error && <p className='error'>{error}</p>}
+                    </div>
+                  </form>
+                  {availability &&
+                    WEEK.map((weekday, index) => {
+                      const key = WEEK_DAYS[index];
+                      const slots = availability.weekly[key];
 
-                    if (slots.length !== 0) {
-                      return (
-                        <div key={weekday} className='weekday-container'>
-                          <div className='weekday-wrapper'>
-                            <span className='weekday'>{weekday}</span>
-                            <div className='time_slots'>
-                              {slots.map((slot) => {
-                                return (
-                                  <div className='time_slot'>
-                                    <span>{slot.from}</span>&nbsp;&ndash;&nbsp;<span>{slot.to}</span>
-                                    <button className='btn remove-slot' type='button' onClick={() => handleRemoveSlot(key, slot)}>
-                                      X
-                                    </button>
-                                  </div>
-                                );
-                              })}
+                      if (slots.length !== 0) {
+                        return (
+                          <div key={weekday} className='weekday-container'>
+                            <div className='weekday-wrapper'>
+                              <span className='weekday'>{weekday}</span>
+                              <div className='time_slots'>
+                                {slots.map((slot) => {
+                                  return (
+                                    <div className='time_slot'>
+                                      <span>{slot.from}</span>&nbsp;&ndash;&nbsp;<span>{slot.to}</span>
+                                      <button className='btn remove-slot' type='button' onClick={() => handleRemoveSlot(key, slot)}>
+                                        X
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      );
-                    }
-                  })}
+                        );
+                      }
+                    })}
+                </div>
+                {availability && (
+                  <div className='profile-card booking-card appointments'>
+                    <h3>Appointment lengths you offer</h3>
+                    <p>Choose at least one</p>
+                    <OptionChips
+                      multiple
+                      options={SLOT_DURATION_OPTIONS.map((item) => ({ value: item, label: `${item} min` }))}
+                      value={availability.slotDurations}
+                      onChange={handleDurationsChange}
+                    />
+
+                    <h3>Break after each appointment</h3>
+                    <OptionChips
+                      options={BREAK_OPTIONS.map((item) => ({ value: item, label: item === 0 ? 'No break' : `${item} min` }))}
+                      value={availability.breakMinutes}
+                      onChange={(next) => handleSettingsChange({ breakMinutes: next })}
+                    />
+                  </div>
+                )}
               </div>
             )}
             <SlotCalendar date={date} onDateChange={setDate}>
               {availability === null && <p className='scan-industry'>Loading...</p>}
+              {availability && offeredDurations.length > 1 && (
+                <OptionChips
+                  options={offeredDurations.map((item) => ({ value: item, label: `${item} min` }))}
+                  value={duration}
+                  onChange={setSelectedDuration}
+                />
+              )}
               {availability && daySlots.length === 0 && <p className='scan-industry'>No working hours on this day</p>}
               {daySlots.length > 0 && (
                 <div className='slots'>
                   {daySlots.map((slot) => {
-                    const blockedSlot = (availability.blockedSlots ?? []).find((item) => item.date === date && item.start === slot);
-                    const isBooked = bookedStarts.includes(slot);
-                    const label = isBooked ? `${slot} · booked` : blockedSlot ? `${slot} · blocked` : slot;
+                    const start = toMinutes(slot);
+                    const end = start + duration;
+                    // Сравниваем пересечения, а не начало: блок или бронь могли быть другой длительности
+                    const blockedRanges = dayBlockedRanges.filter((range) => start < toMinutes(range.to) && end > toMinutes(range.from));
+                    const isBlocked = blockedRanges.length > 0;
+                    const isBooked = dayBookings.some(
+                      (booking) => start < toMinutes(booking.end) + breakMinutes && end + breakMinutes > toMinutes(booking.start),
+                    );
+                    const label = isBooked ? `${slot} · booked` : isBlocked ? `${slot} · blocked` : slot;
 
                     return (
                       <Btn
                         key={slot}
                         text={label}
-                        className={blockedSlot || isBooked ? '' : 'btn-green'}
+                        className={isBlocked || isBooked ? '' : 'btn-green'}
                         disabled={isBooked}
-                        onClick={() => handleToggle(slot, blockedSlot)}
+                        onClick={() => handleToggle(slot, blockedRanges)}
                       />
                     );
                   })}
