@@ -84,3 +84,17 @@
 .appointments {
   gap: 8px;
 }
+
+.rdp-month .day-booked:not(.rdp-outside) {
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--red1), var(--red2));
+  box-shadow:
+    var(--red-shadow) 8px 8px 16px,
+    var(--lightpoint) -8px -8px 16px,
+    rgba(0, 0, 0, 0.05) -1px -1px 2px inset,
+    rgba(255, 255, 255, 0.8) 1px 1px 2px inset;
+}
+
+.rdp-month .day-booked .rdp-day_button {
+  color: var(--red-text);
+}

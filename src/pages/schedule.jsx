@@ -129,7 +129,6 @@ function Schedule() {
     setError('');
     try {
       if (blockedRanges.length > 0) {
-        // Строго по очереди: mock каждый раз перезаписывает пользователя целиком
         for (const range of blockedRanges) await bookingsApi.unblockRange(range.id);
       } else {
         await bookingsApi.blockRange({ date, from: slot, to: toTime(toMinutes(slot) + duration) });
@@ -141,13 +140,14 @@ function Schedule() {
   };
 
   const offeredDurations = availability?.slotDurations ?? [60];
-  // Если выбранную длительность убрали из настроек, берём первую из оставшихся
   const duration = offeredDurations.includes(selectedDuration) ? selectedDuration : offeredDurations[0];
   const breakMinutes = availability?.breakMinutes ?? 0;
 
   const daySlots = availability ? getDaySlots(availability, date, duration) : [];
   const dayBlockedRanges = (availability?.blockedRanges ?? []).filter((range) => range.date === date);
-  const dayBookings = bookings.filter((booking) => booking.date === date && ACTIVE_BOOKING_STATUSES.includes(booking.status));
+  const activeBookings = bookings.filter((booking) => ACTIVE_BOOKING_STATUSES.includes(booking.status));
+  const dayBookings = activeBookings.filter((booking) => booking.date === date);
+  const bookedDates = activeBookings.map((booking) => booking.date);
 
   return (
     <div className='profile contentContainer'>
@@ -279,7 +279,7 @@ function Schedule() {
                 )}
               </div>
             )}
-            <SlotCalendar date={date} onDateChange={setDate}>
+            <SlotCalendar date={date} onDateChange={setDate} bookedDates={bookedDates}>
               {availability === null && <p className='scan-industry'>Loading...</p>}
               {availability && offeredDurations.length > 1 && (
                 <OptionChips
@@ -294,7 +294,6 @@ function Schedule() {
                   {daySlots.map((slot) => {
                     const start = toMinutes(slot);
                     const end = start + duration;
-                    // Сравниваем пересечения, а не начало: блок или бронь могли быть другой длительности
                     const blockedRanges = dayBlockedRanges.filter((range) => start < toMinutes(range.to) && end > toMinutes(range.from));
                     const isBlocked = blockedRanges.length > 0;
                     const isBooked = dayBookings.some(

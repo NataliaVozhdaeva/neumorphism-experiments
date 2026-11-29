@@ -3,7 +3,7 @@ import { todayISO } from '../utils/schedule';
 
 import 'react-day-picker/style.css';
 
-function SlotCalendar({ date, onDateChange, children }) {
+function SlotCalendar({ date, onDateChange, bookedDates = [], children }) {
   return (
     <div className='slot-calendar'>
       <div className='profile-card booking-card calendar'>
@@ -12,6 +12,8 @@ function SlotCalendar({ date, onDateChange, children }) {
           selected={new Date(`${date}T00:00`)}
           onSelect={(day) => day && onDateChange(day.toLocaleDateString('en-CA'))}
           disabled={{ before: new Date(`${todayISO()}T00:00`) }}
+          modifiers={{ booked: bookedDates.map((day) => new Date(`${day}T00:00`)) }}
+          modifiersClassNames={{ booked: 'day-booked' }}
         />
       </div>
       {date && (
