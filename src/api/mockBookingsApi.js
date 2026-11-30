@@ -1,5 +1,14 @@
 import { ApiError } from './apiError';
-import { EMPTY_AVAILABILITY, getAvailableSlots, toMinutes, toTime, SLOT_DURATION_OPTIONS, BREAK_OPTIONS } from '../utils/availability';
+import {
+  ACTIVE_BOOKING_STATUSES,
+  EMPTY_AVAILABILITY,
+  getAvailableSlots,
+  toMinutes,
+  toTime,
+  SLOT_DURATION_OPTIONS,
+  BREAK_OPTIONS,
+} from '../utils/availability';
+import { todayISO } from '../utils/schedule';
 
 const DB_KEY = 'mockDb_bookings';
 const USERS_KEY = 'mockDb_users';
@@ -177,6 +186,81 @@ async function unblockRange(id) {
   writeUsers(readUsers().map((candidate) => (candidate.id === user.id ? updatedUser : candidate)));
 }
 
+async function blockPeriod({ from, to }) {
+  await delay();
+
+  const user = getSessionUser();
+  if (user.role !== 'partner') {
+    throw new ApiError('Only partners can block days', { status: 403 });
+  }
+
+  if (!from || !to) {
+    throw new ApiError('Choose both dates', { status: 400 });
+  }
+
+  if (from > to) {
+    throw new ApiError('"From" must not be later than "to"', { status: 400 });
+  }
+
+  if (from < todayISO()) {
+    throw new ApiError('You cannot block past days', { status: 400 });
+  }
+
+  const availability = user.availability ?? EMPTY_AVAILABILITY;
+  const blockedPeriods = availability.blockedPeriods ?? [];
+
+  if (blockedPeriods.some((period) => from <= period.to && to >= period.from)) {
+    throw new ApiError('These dates overlap with an already blocked period', { status: 409 });
+  }
+
+  const bookedDates = readBookings()
+    .filter(
+      (booking) =>
+        booking.partnerId === user.id &&
+        ACTIVE_BOOKING_STATUSES.includes(booking.status) &&
+        booking.date >= from &&
+        booking.date <= to,
+    )
+    .map((booking) => booking.date);
+
+  if (bookedDates.length > 0) {
+    const dates = [...new Set(bookedDates)].sort().join(', ');
+    throw new ApiError(`You have bookings on: ${dates}`, { status: 409 });
+  }
+
+  const newPeriod = { id: crypto.randomUUID(), from, to };
+  const updatedUser = {
+    ...user,
+    availability: { ...availability, blockedPeriods: [...blockedPeriods, newPeriod] },
+  };
+
+  writeUsers(readUsers().map((candidate) => (candidate.id === user.id ? updatedUser : candidate)));
+  return updatedUser.availability;
+}
+
+async function unblockPeriod(id) {
+  await delay();
+
+  const user = getSessionUser();
+  if (user.role !== 'partner') {
+    throw new ApiError('Only partners can unblock days', { status: 403 });
+  }
+
+  const availability = user.availability ?? EMPTY_AVAILABILITY;
+  const blockedPeriods = availability.blockedPeriods ?? [];
+  if (!blockedPeriods.some((period) => period.id === id)) {
+    throw new ApiError('Blocked period not found', { status: 404 });
+  }
+
+  const updatedUser = {
+    ...user,
+    availability: { ...availability, blockedPeriods: blockedPeriods.filter((period) => period.id !== id) },
+  };
+
+  writeUsers(readUsers().map((candidate) => (candidate.id === user.id ? updatedUser : candidate)));
+  return updatedUser.availability;
+}
+
 async function getMyAvailability() {
   await delay();
 
@@ -253,6 +337,8 @@ export const mockBookingsApi = {
   cancelBooking,
   blockRange,
   unblockRange,
+  blockPeriod,
+  unblockPeriod,
   getMyAvailability,
   saveWeekly,
   getBookingOptions,

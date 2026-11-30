@@ -7,6 +7,7 @@ import Input from '../components/input';
 import Select from '../components/select';
 import SlotCalendar from '../components/slotCalendar';
 import OptionChips from '../components/optionChips';
+import TimeOff, { formatPeriod } from '../components/timeOff';
 import { useAuth } from '../context/authContext';
 import {
   ACTIVE_BOOKING_STATUSES,
@@ -139,6 +140,26 @@ function Schedule() {
     }
   };
 
+  const handleBlockPeriod = async (from, to, showError = setError) => {
+    showError('');
+    try {
+      setAvailability(await bookingsApi.blockPeriod({ from, to }));
+      return true;
+    } catch (err) {
+      showError(err.message);
+      return false;
+    }
+  };
+
+  const handleUnblockPeriod = async (id, showError = setError) => {
+    showError('');
+    try {
+      setAvailability(await bookingsApi.unblockPeriod(id));
+    } catch (err) {
+      showError(err.message);
+    }
+  };
+
   const offeredDurations = availability?.slotDurations ?? [60];
   const duration = offeredDurations.includes(selectedDuration) ? selectedDuration : offeredDurations[0];
   const breakMinutes = availability?.breakMinutes ?? 0;
@@ -148,6 +169,8 @@ function Schedule() {
   const activeBookings = bookings.filter((booking) => ACTIVE_BOOKING_STATUSES.includes(booking.status));
   const dayBookings = activeBookings.filter((booking) => booking.date === date);
   const bookedDates = activeBookings.map((booking) => booking.date);
+  const blockedPeriods = availability?.blockedPeriods ?? [];
+  const dayPeriod = blockedPeriods.find((period) => date >= period.from && date <= period.to);
 
   return (
     <div className='profile contentContainer'>
@@ -277,18 +300,36 @@ function Schedule() {
                     />
                   </div>
                 )}
+                {availability && (
+                  <TimeOff blockedPeriods={blockedPeriods} onBlock={handleBlockPeriod} onUnblock={handleUnblockPeriod} />
+                )}
               </div>
             )}
-            <SlotCalendar date={date} onDateChange={setDate} bookedDates={bookedDates}>
+            <SlotCalendar date={date} onDateChange={setDate} bookedDates={bookedDates} blockedPeriods={blockedPeriods}>
               {availability === null && <p className='scan-industry'>Loading...</p>}
-              {availability && offeredDurations.length > 1 && (
+              {dayPeriod && (
+                <>
+                  <p className='scan-industry'>
+                    {dayPeriod.from === dayPeriod.to ? 'This day is blocked' : `Blocked period: ${formatPeriod(dayPeriod)}`}
+                  </p>
+                  <Btn
+                    className='time-off-btn btn-green'
+                    text={dayPeriod.from === dayPeriod.to ? 'Unblock day' : 'Unblock whole period'}
+                    onClick={() => handleUnblockPeriod(dayPeriod.id)}
+                  />
+                </>
+              )}
+              {availability && !dayPeriod && (
+                <Btn className='time-off-btn' text='Block whole day' onClick={() => handleBlockPeriod(date, date)} />
+              )}
+              {availability && !dayPeriod && offeredDurations.length > 1 && (
                 <OptionChips
                   options={offeredDurations.map((item) => ({ value: item, label: `${item} min` }))}
                   value={duration}
                   onChange={setSelectedDuration}
                 />
               )}
-              {availability && daySlots.length === 0 && <p className='scan-industry'>No working hours on this day</p>}
+              {availability && !dayPeriod && daySlots.length === 0 && <p className='scan-industry'>No working hours on this day</p>}
               {daySlots.length > 0 && (
                 <div className='slots'>
                   {daySlots.map((slot) => {

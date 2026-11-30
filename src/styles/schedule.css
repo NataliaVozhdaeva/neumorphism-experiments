@@ -98,3 +98,47 @@
 .rdp-month .day-booked .rdp-day_button {
   color: var(--red-text);
 }
+
+.rdp-month .day-blocked:not(.rdp-outside) {
+  background: none;
+  box-shadow: none;
+}
+
+.rdp-month .day-blocked .rdp-day_button {
+  color: var(--gray);
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.time-off {
+  gap: 16px;
+}
+
+.time-off h3 {
+  margin: 0;
+}
+
+.time-off-form,
+.time-off-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.time-off-list {
+  align-self: stretch;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.time-off-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.time-off-btn {
+  padding: 8px 12px;
+}
