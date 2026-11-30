@@ -42,11 +42,30 @@ export function isDateBlocked(availability, dateISO) {
   return availability.blockedPeriods.some((period) => dateISO >= period.from && dateISO <= period.to);
 }
 
+function getWorkIntervals(availability, dateISO) {
+  const breaks = (availability.fixedBreaks ?? []).map((item) => ({ start: toMinutes(item.from), end: toMinutes(item.to) }));
+  let intervals = (availability.weekly[getWeekDay(dateISO)] ?? []).map((item) => ({
+    start: toMinutes(item.from),
+    end: toMinutes(item.to),
+  }));
+
+  for (const pause of breaks) {
+    intervals = intervals.flatMap((interval) => {
+      if (pause.end <= interval.start || pause.start >= interval.end) return [interval];
+      return [
+        { start: interval.start, end: pause.start },
+        { start: pause.end, end: interval.end },
+      ].filter((part) => part.start < part.end);
+    });
+  }
+
+  return intervals;
+}
+
 export function getAvailableSlots(availability, bookings, dateISO, duration, now = new Date()) {
   if (isDateBlocked(availability, dateISO)) return [];
 
-  const { weekly, breakMinutes = 0 } = availability;
-  const intervals = weekly[getWeekDay(dateISO)] ?? [];
+  const { breakMinutes = 0 } = availability;
 
   const busy = bookings
     .filter((booking) => booking.date === dateISO && ACTIVE_BOOKING_STATUSES.includes(booking.status))
@@ -55,24 +74,18 @@ export function getAvailableSlots(availability, bookings, dateISO, duration, now
   const blockedRanges = (availability.blockedRanges ?? [])
     .filter((range) => range.date === dateISO)
     .map((range) => ({ start: toMinutes(range.from), end: toMinutes(range.to) }));
-  const fixedBreaks = (availability.fixedBreaks ?? []).map((item) => ({
-    start: toMinutes(item.from),
-    end: toMinutes(item.to),
-  }));
-  const unavailable = [...blockedRanges, ...fixedBreaks];
   const todayISO = now.toLocaleDateString('en-CA');
   if (dateISO < todayISO) return [];
   const nowMinutes = dateISO === todayISO ? now.getHours() * 60 + now.getMinutes() : -1;
 
   const slots = [];
-  for (const interval of intervals) {
-    const intervalEnd = toMinutes(interval.to);
-    for (let start = toMinutes(interval.from); start + duration <= intervalEnd; start += duration + breakMinutes) {
+  for (const interval of getWorkIntervals(availability, dateISO)) {
+    for (let start = interval.start; start + duration <= interval.end; start += duration + breakMinutes) {
       const end = start + duration;
       const isPast = start <= nowMinutes;
       const endWithBreak = end + breakMinutes;
       const isBusy = busy.some((booking) => start < booking.end && endWithBreak > booking.start);
-      const isBlocked = unavailable.some((range) => start < range.end && end > range.start);
+      const isBlocked = blockedRanges.some((range) => start < range.end && end > range.start);
 
       if (!isPast && !isBusy && !isBlocked) slots.push(toTime(start));
     }
@@ -84,11 +97,10 @@ export function getAvailableSlots(availability, bookings, dateISO, duration, now
 export function getDaySlots(availability, dateISO, duration) {
   if (isDateBlocked(availability, dateISO)) return [];
 
-  const { weekly, breakMinutes = 0 } = availability;
+  const { breakMinutes = 0 } = availability;
   const slots = [];
-  for (const interval of weekly[getWeekDay(dateISO)] ?? []) {
-    const intervalEnd = toMinutes(interval.to);
-    for (let start = toMinutes(interval.from); start + duration <= intervalEnd; start += duration + breakMinutes) {
+  for (const interval of getWorkIntervals(availability, dateISO)) {
+    for (let start = interval.start; start + duration <= interval.end; start += duration + breakMinutes) {
       slots.push(toTime(start));
     }
   }

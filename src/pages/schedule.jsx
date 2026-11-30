@@ -8,6 +8,8 @@ import Select from '../components/select';
 import SlotCalendar from '../components/slotCalendar';
 import OptionChips from '../components/optionChips';
 import TimeOff, { formatPeriod } from '../components/timeOff';
+import LunchBreak from '../components/lunchBreak';
+import Modal from '../components/modal';
 import { useAuth } from '../context/authContext';
 import {
   ACTIVE_BOOKING_STATUSES,
@@ -29,6 +31,7 @@ function Schedule() {
   const isPartner = user?.role === 'partner';
   const [date, setDate] = useState('');
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [applyTo, setApplyTo] = useState('none');
   const [daySchedule, setDaySchedule] = useState('');
   const [availability, setAvailability] = useState(null);
@@ -100,12 +103,14 @@ function Schedule() {
     }
   };
 
-  const handleSettingsChange = async (settings) => {
-    setError('');
+  const handleSettingsChange = async (settings, showError = setError) => {
+    showError('');
     try {
       setAvailability(await bookingsApi.saveSettings(settings));
+      return true;
     } catch (err) {
-      setError(err.message);
+      showError(err.message);
+      return false;
     }
   };
 
@@ -180,9 +185,52 @@ function Schedule() {
           <h1 className='title title--main'>{user.firstName}'s schedule</h1>
           <p>Create a schedule that allows your customers to make appointments.</p>
           <div className='content'>
-            <button className='btn showSchedule' type='button' onClick={() => setIsScheduleOpen((prev) => !prev)}>
-              {isScheduleOpen ? 'Hide schedule' : 'Show schedule'}
-            </button>
+            <div className='schedule-actions'>
+              <button className='btn showSchedule' type='button' onClick={() => setIsScheduleOpen((prev) => !prev)}>
+                {isScheduleOpen ? 'Hide schedule' : 'Show schedule'}
+              </button>
+              {availability && (
+                <button className='btn showSchedule' type='button' onClick={() => setIsSettingsOpen(true)}>
+                  Settings
+                </button>
+              )}
+            </div>
+            <Modal className='schedule-modal' isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)}>
+              {availability && (
+                <div className='schedule-settings'>
+                  <div className='settings-section'>
+                    <h3>Appointment lengths you offer</h3>
+                    <p>Choose at least one</p>
+                    <OptionChips
+                      multiple
+                      options={SLOT_DURATION_OPTIONS.map((item) => ({ value: item, label: `${item} min` }))}
+                      value={availability.slotDurations}
+                      onChange={handleDurationsChange}
+                    />
+                  </div>
+
+                  <div className='breaks-row'>
+                    <div className='settings-section'>
+                      <h3>Break after each appointment</h3>
+                      <OptionChips
+                        options={BREAK_OPTIONS.map((item) => ({ value: item, label: item === 0 ? 'No break' : `${item} min` }))}
+                        value={availability.breakMinutes}
+                        onChange={(next) => handleSettingsChange({ breakMinutes: next })}
+                      />
+                    </div>
+
+                    <div className='settings-section'>
+                      <LunchBreak
+                        lunchBreak={availability.fixedBreaks?.[0]}
+                        onSave={(fixedBreaks, showError) => handleSettingsChange({ fixedBreaks }, showError)}
+                      />
+                    </div>
+                  </div>
+
+                  <TimeOff blockedPeriods={blockedPeriods} onBlock={handleBlockPeriod} onUnblock={handleUnblockPeriod} />
+                </div>
+              )}
+            </Modal>
             {isScheduleOpen && (
               <div className='schedule-row'>
                 <div className='schedule-editor'>
@@ -281,28 +329,6 @@ function Schedule() {
                       }
                     })}
                 </div>
-                {availability && (
-                  <div className='profile-card booking-card appointments'>
-                    <h3>Appointment lengths you offer</h3>
-                    <p>Choose at least one</p>
-                    <OptionChips
-                      multiple
-                      options={SLOT_DURATION_OPTIONS.map((item) => ({ value: item, label: `${item} min` }))}
-                      value={availability.slotDurations}
-                      onChange={handleDurationsChange}
-                    />
-
-                    <h3>Break after each appointment</h3>
-                    <OptionChips
-                      options={BREAK_OPTIONS.map((item) => ({ value: item, label: item === 0 ? 'No break' : `${item} min` }))}
-                      value={availability.breakMinutes}
-                      onChange={(next) => handleSettingsChange({ breakMinutes: next })}
-                    />
-                  </div>
-                )}
-                {availability && (
-                  <TimeOff blockedPeriods={blockedPeriods} onBlock={handleBlockPeriod} onUnblock={handleUnblockPeriod} />
-                )}
               </div>
             )}
             <SlotCalendar date={date} onDateChange={setDate} bookedDates={bookedDates} blockedPeriods={blockedPeriods}>

@@ -28,7 +28,7 @@ function TimeOff({ blockedPeriods, onBlock, onUnblock }) {
   };
 
   return (
-    <div className='profile-card booking-card time-off'>
+    <div className='settings-section time-off'>
       <h3>Time off</h3>
       <form className='time-off-form' onSubmit={handleSubmit}>
         <label className='field-label field-label--inline'>

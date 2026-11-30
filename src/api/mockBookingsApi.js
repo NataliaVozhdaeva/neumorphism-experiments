@@ -309,8 +309,35 @@ async function saveSettings(settings) {
     throw new ApiError('Invalid break length', { status: 400 });
   }
 
-  if (settings.fixedBreaks?.some((item) => toMinutes(item.from) >= toMinutes(item.to))) {
-    throw new ApiError('"From" must be earlier than "to"', { status: 400 });
+  if (settings.fixedBreaks) {
+    if (settings.fixedBreaks.length > 1) {
+      throw new ApiError('Only one lunch break is allowed', { status: 400 });
+    }
+
+    if (settings.fixedBreaks.some((item) => !item.from || !item.to)) {
+      throw new ApiError('Enter both times', { status: 400 });
+    }
+
+    if (settings.fixedBreaks.some((item) => toMinutes(item.from) >= toMinutes(item.to))) {
+      throw new ApiError('"From" must be earlier than "to"', { status: 400 });
+    }
+
+    const conflictDates = readBookings()
+      .filter(
+        (booking) =>
+          booking.partnerId === user.id &&
+          ACTIVE_BOOKING_STATUSES.includes(booking.status) &&
+          booking.date >= todayISO() &&
+          settings.fixedBreaks.some(
+            (item) => toMinutes(booking.start) < toMinutes(item.to) && toMinutes(booking.end) > toMinutes(item.from),
+          ),
+      )
+      .map((booking) => booking.date);
+
+    if (conflictDates.length > 0) {
+      const dates = [...new Set(conflictDates)].sort().join(', ');
+      throw new ApiError(`You have bookings during this time on: ${dates}`, { status: 409 });
+    }
   }
 
   const updatedUser = {

@@ -81,8 +81,52 @@
   gap: 16px 54px;
 }
 
-.appointments {
-  gap: 8px;
+.schedule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.schedule-modal {
+  box-sizing: border-box;
+  max-width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 32px;
+  overflow-y: auto;
+}
+
+.schedule-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.settings-section h3,
+.settings-section p {
+  margin: 0;
+}
+
+.breaks-row,
+.lunch-form {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.breaks-row {
+  align-items: flex-start;
+  gap: 32px 48px;
+}
+
+.lunch-form {
+  align-items: center;
+  gap: 12px 16px;
 }
 
 .rdp-month .day-booked:not(.rdp-outside) {
@@ -108,14 +152,6 @@
   color: var(--gray);
   text-decoration: line-through;
   opacity: 0.7;
-}
-
-.time-off {
-  gap: 16px;
-}
-
-.time-off h3 {
-  margin: 0;
 }
 
 .time-off-form,

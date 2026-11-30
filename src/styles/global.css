@@ -8,10 +8,16 @@ body {
   font-size: 16px;
 }
 
+h3,
+h2,
+p {
+  margin: 0;
+  padding: 0;
+}
+
 .contentContainer {
   display: flex;
   flex-direction: column;
-  /* min-height, а не height: контейнер растёт вместе с контентом, а не обрезается по высоте экрана */
   min-height: 100vh;
   box-sizing: border-box;
   margin: auto;
@@ -61,4 +67,8 @@ body {
 .error {
   margin: 0;
   color: var(--red);
+}
+
+.content {
+  margin-top: 16px;
 }

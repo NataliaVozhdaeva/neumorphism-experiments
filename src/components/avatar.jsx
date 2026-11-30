@@ -1,6 +1,5 @@
 import '../styles/components/avatar.css';
 
-// Заглушка вместо реального аватара — кружок с первой буквой email
 function Avatar({ email, size = 32, className = '' }) {
   const initial = email ? email[0].toUpperCase() : '?';
 
