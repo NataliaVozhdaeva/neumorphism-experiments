@@ -180,7 +180,17 @@
 }
 
 .booking-info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
   max-width: 440px;
+}
+
+.booking-info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 
 .booking-info + .booking-info {

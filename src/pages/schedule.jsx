@@ -116,6 +116,21 @@ function Schedule() {
     }
   };
 
+  const handleCancelBooking = async (id, cancelNote, showError) => {
+    showError('');
+    try {
+      const cancelled = await bookingsApi.cancelBooking(id, cancelNote);
+      const updatedAvailability = await bookingsApi.getMyAvailability();
+      setAvailability(updatedAvailability);
+      setBookings((prev) => prev.map((booking) => (booking.id === id ? { ...booking, ...cancelled } : booking)));
+      setOpenedBookings((prev) => prev.filter((booking) => booking.id !== id));
+      return true;
+    } catch (err) {
+      showError(err.message);
+      return false;
+    }
+  };
+
   const handleDurationsChange = (next) => {
     if (next.length === 0) {
       next = [60];
@@ -385,10 +400,10 @@ function Schedule() {
 
               {error && <p className='scan-industry'>{error}</p>}
             </SlotCalendar>
-            <Modal isOpen={openedBookings.length > 0} onClose={() => setOpenedBookings([])}>
+            <Modal className='schedule-modal' isOpen={openedBookings.length > 0} onClose={() => setOpenedBookings([])}>
               <h2 className='modal-title'>Booking details</h2>
               {openedBookings.map((booking) => (
-                <BookingInfo key={booking.id} booking={booking} />
+                <BookingInfo key={booking.id} booking={booking} onCancel={handleCancelBooking} />
               ))}
             </Modal>
           </div>

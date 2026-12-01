@@ -139,6 +139,13 @@ function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
     }
   };
 
+  const findPartnerCancellation = (partnerId) => {
+    const latest = bookings
+      .filter((b) => b.partnerId === partnerId && (!b.requestId || b.requestId === item.id))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    return latest?.status === 'cancelled' && latest.cancelledBy === 'partner' ? latest : null;
+  };
+
   if (!item.matches) return null;
 
   return (
@@ -150,6 +157,7 @@ function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
         <ul className='match-list'>
           {item.matches.map((match) => {
             const booking = findActiveBooking(bookings, match.partnerId);
+            const cancellation = findPartnerCancellation(match.partnerId);
             return (
               <li key={match.partnerId} className='match-item'>
                 <span className='match-score'>{match.score}%</span>
@@ -159,6 +167,15 @@ function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
                   </Link>
                   <span className='rating'>{formatRating(match.partnerRating)}</span>
                   {match.reason && <span className='match-reason'>{match.reason}</span>}
+                  {cancellation && (
+                    <div className='booking-cancellation'>
+                      <span>
+                        Your appointment on {new Date(`${cancellation.date}T00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} at{' '}
+                        {cancellation.start} was cancelled by the partner
+                      </span>
+                      {cancellation.cancelNote && <span>“{cancellation.cancelNote}”</span>}
+                    </div>
+                  )}
                   <div className='match-footer'>
                     {getBudgetLabel(match) && <span className={`match-budget match-budget--${match.budgetFit}`}>{getBudgetLabel(match)}</span>}
                     <span className={`request-status request-status--${match.status}`}>

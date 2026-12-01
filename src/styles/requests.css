@@ -243,6 +243,17 @@
   color: var(--gray);
 }
 
+.booking-cancellation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+
+  font-size: 14px;
+  color: var(--red-text);
+  overflow-wrap: anywhere;
+}
+
 .match-budget {
   flex-shrink: 0;
   font-size: 14px;

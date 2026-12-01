@@ -146,7 +146,7 @@ async function getMyBookings() {
     .sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
 }
 
-async function cancelBooking(id) {
+async function cancelBooking(id, cancelNote = '') {
   await delay();
 
   const user = getSessionUser();
@@ -157,9 +157,27 @@ async function cancelBooking(id) {
   if (bookings[index].customerId !== user.id && bookings[index].partnerId !== user.id) {
     throw new ApiError('Not allowed', { status: 403 });
   }
+  if (!ACTIVE_BOOKING_STATUSES.includes(bookings[index].status)) {
+    throw new ApiError('This booking is already cancelled', { status: 409 });
+  }
+  if (cancelNote.trim().length > BOOKING_NOTE_MAX_LENGTH) {
+    throw new ApiError(`The message must be ${BOOKING_NOTE_MAX_LENGTH} characters or less`, { status: 400 });
+  }
 
-  bookings[index] = { ...bookings[index], status: 'cancelled', cancelledBy: user.role };
+  bookings[index] = { ...bookings[index], status: 'cancelled', cancelledBy: user.role, cancelNote: cancelNote.trim() };
   writeBookings(bookings);
+
+  if (user.role === 'partner') {
+    const { date, start, end } = bookings[index];
+    const availability = user.availability ?? EMPTY_AVAILABILITY;
+    const blockedRange = { id: crypto.randomUUID(), date, from: start, to: end };
+    const updatedUser = {
+      ...user,
+      availability: { ...availability, blockedRanges: [...(availability.blockedRanges ?? []), blockedRange] },
+    };
+    writeUsers(readUsers().map((candidate) => (candidate.id === user.id ? updatedUser : candidate)));
+  }
+
   return bookings[index];
 }
 
