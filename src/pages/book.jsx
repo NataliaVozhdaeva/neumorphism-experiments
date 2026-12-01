@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 
 import { authApi } from '../api/authApi';
 import { bookingsApi } from '../api/bookingsApi';
@@ -8,11 +8,14 @@ import Nav from '../components/nav';
 import { useAuth } from '../context/authContext';
 import SlotCalendar from '../components/slotCalendar';
 import OptionChips from '../components/optionChips';
+import Textarea from '../components/textarea';
+import { BOOKING_NOTE_MAX_LENGTH } from '../utils/availability';
 
 import '../styles/profile.css';
 
 function Book() {
   const { id } = useParams();
+  const { state } = useLocation();
   const { user } = useAuth();
   const [profile, setProfile] = useState(null);
   const [date, setDate] = useState('');
@@ -22,6 +25,7 @@ function Book() {
   const [booked, setBooked] = useState(null);
   const [durations, setDurations] = useState([]);
   const [duration, setDuration] = useState(null);
+  const [note, setNote] = useState('');
 
   useEffect(() => {
     authApi
@@ -60,7 +64,8 @@ function Book() {
   const handleBook = async () => {
     setError('');
     try {
-      setBooked(await bookingsApi.createBooking({ partnerId: id, date, start: selected, duration }));
+      const requestId = state?.requestId ?? null;
+      setBooked(await bookingsApi.createBooking({ partnerId: id, date, start: selected, duration, note, requestId }));
     } catch (err) {
       setError(err.message);
       setSelected('');
@@ -115,6 +120,17 @@ function Book() {
                     <Btn key={slot} text={slot} className={slot === selected ? 'btn-green' : ''} onClick={() => setSelected(slot)} />
                   ))}
                 </div>
+              )}
+
+              {canBook && selected && (
+                <Textarea
+                  className='booking-note'
+                  placeholder='Add a note for the partner (optional)'
+                  rows={3}
+                  maxLength={BOOKING_NOTE_MAX_LENGTH}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
               )}
 
               {error && <p className='scan-industry'>{error}</p>}

@@ -178,3 +178,28 @@
 .time-off-btn {
   padding: 8px 12px;
 }
+
+.booking-info {
+  max-width: 440px;
+}
+
+.booking-info + .booking-info {
+  padding-top: 16px;
+  border-top: 1px solid var(--gray);
+}
+
+.booking-info .profile-row {
+  align-items: flex-start;
+}
+
+.booking-info dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.booking-info-request {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}

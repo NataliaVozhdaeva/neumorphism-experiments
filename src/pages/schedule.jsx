@@ -10,6 +10,7 @@ import OptionChips from '../components/optionChips';
 import TimeOff, { formatPeriod } from '../components/timeOff';
 import LunchBreak from '../components/lunchBreak';
 import Modal from '../components/modal';
+import BookingInfo from '../components/bookingInfo';
 import { useAuth } from '../context/authContext';
 import {
   ACTIVE_BOOKING_STATUSES,
@@ -32,6 +33,7 @@ function Schedule() {
   const [date, setDate] = useState('');
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [openedBookings, setOpenedBookings] = useState([]);
   const [applyTo, setApplyTo] = useState('none');
   const [daySchedule, setDaySchedule] = useState('');
   const [availability, setAvailability] = useState(null);
@@ -363,18 +365,18 @@ function Schedule() {
                     const end = start + duration;
                     const blockedRanges = dayBlockedRanges.filter((range) => start < toMinutes(range.to) && end > toMinutes(range.from));
                     const isBlocked = blockedRanges.length > 0;
-                    const isBooked = dayBookings.some(
+                    const slotBookings = dayBookings.filter(
                       (booking) => start < toMinutes(booking.end) + breakMinutes && end + breakMinutes > toMinutes(booking.start),
                     );
+                    const isBooked = slotBookings.length > 0;
                     const label = isBooked ? `${slot} · booked` : isBlocked ? `${slot} · blocked` : slot;
 
                     return (
                       <Btn
                         key={slot}
                         text={label}
-                        className={isBlocked || isBooked ? '' : 'btn-green'}
-                        disabled={isBooked}
-                        onClick={() => handleToggle(slot, blockedRanges)}
+                        className={isBooked ? 'btn-red' : isBlocked ? '' : 'btn-green'}
+                        onClick={() => (isBooked ? setOpenedBookings(slotBookings) : handleToggle(slot, blockedRanges))}
                       />
                     );
                   })}
@@ -383,6 +385,12 @@ function Schedule() {
 
               {error && <p className='scan-industry'>{error}</p>}
             </SlotCalendar>
+            <Modal isOpen={openedBookings.length > 0} onClose={() => setOpenedBookings([])}>
+              <h2 className='modal-title'>Booking details</h2>
+              {openedBookings.map((booking) => (
+                <BookingInfo key={booking.id} booking={booking} />
+              ))}
+            </Modal>
           </div>
         </>
       ) : (

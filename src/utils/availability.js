@@ -21,6 +21,8 @@ export const EMPTY_AVAILABILITY = {
 export const SLOT_DURATION_OPTIONS = [15, 30, 60];
 export const BREAK_OPTIONS = [0, ...SLOT_DURATION_OPTIONS];
 
+export const BOOKING_NOTE_MAX_LENGTH = 300;
+
 export const ACTIVE_BOOKING_STATUSES = ['pending', 'confirmed'];
 
 export function toMinutes(time) {

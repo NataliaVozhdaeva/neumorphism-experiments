@@ -133,7 +133,7 @@ function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
   const handleReschedule = async () => {
     try {
       await bookingsApi.cancelBooking(openedBooking.id);
-      navigate(`/book/${openedBooking.partnerId}`);
+      navigate(`/book/${openedBooking.partnerId}`, { state: { requestId: openedBooking.requestId ?? item.id } });
     } catch (err) {
       console.error(err);
     }
@@ -170,7 +170,9 @@ function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
                         <Btn
                           text={booking ? 'Booked' : 'Book an appointment'}
                           className={booking ? 'request-appointment btn-booked' : 'request-appointment btn-green'}
-                          onClick={() => (booking ? setOpenedBooking(booking) : navigate(`/book/${match.partnerId}`))}
+                          onClick={() =>
+                            booking ? setOpenedBooking(booking) : navigate(`/book/${match.partnerId}`, { state: { requestId: item.id } })
+                          }
                         />
                       </>
                     )}

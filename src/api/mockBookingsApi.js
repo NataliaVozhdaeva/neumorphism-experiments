@@ -7,11 +7,13 @@ import {
   toTime,
   SLOT_DURATION_OPTIONS,
   BREAK_OPTIONS,
+  BOOKING_NOTE_MAX_LENGTH,
 } from '../utils/availability';
 import { todayISO } from '../utils/schedule';
 
 const DB_KEY = 'mockDb_bookings';
 const USERS_KEY = 'mockDb_users';
+const REQUESTS_KEY = 'mockDb_requests';
 const SESSION_KEY = 'mockDb_session';
 const NETWORK_DELAY_MS = 400;
 
@@ -37,6 +39,14 @@ function readUsers() {
 
 function writeUsers(users) {
   localStorage.setItem(USERS_KEY, JSON.stringify(users));
+}
+
+function readRequests() {
+  try {
+    return JSON.parse(localStorage.getItem(REQUESTS_KEY)) ?? [];
+  } catch {
+    return [];
+  }
 }
 
 function delay(ms = NETWORK_DELAY_MS) {
@@ -66,7 +76,7 @@ async function getSlots(partnerId, date, duration) {
   return getAvailableSlots(availability, bookings, date, duration);
 }
 
-async function createBooking({ partnerId, date, start, duration, note = '' }) {
+async function createBooking({ partnerId, date, start, duration, note = '', requestId = null }) {
   await delay();
 
   const customer = getSessionUser();
@@ -82,6 +92,12 @@ async function createBooking({ partnerId, date, start, duration, note = '' }) {
       field: 'duration',
     });
   }
+
+  if (note.trim().length > BOOKING_NOTE_MAX_LENGTH) {
+    throw new ApiError(`The note must be ${BOOKING_NOTE_MAX_LENGTH} characters or less`, { status: 400, field: 'note' });
+  }
+
+  const ownRequest = readRequests().find((item) => item.id === requestId && item.userId === customer.id);
 
   const bookings = readBookings();
 
@@ -103,7 +119,8 @@ async function createBooking({ partnerId, date, start, duration, note = '' }) {
     date,
     start,
     end: toTime(toMinutes(start) + duration),
-    note,
+    note: note.trim(),
+    requestId: ownRequest?.id ?? null,
     status: 'confirmed',
     createdAt: new Date().toISOString(),
   };
@@ -118,8 +135,14 @@ async function getMyBookings() {
   const user = getSessionUser();
   const field = user.role === 'partner' ? 'partnerId' : 'customerId';
 
+  const requests = readRequests();
+
   return readBookings()
     .filter((booking) => booking[field] === user.id)
+    .map((booking) => ({
+      ...booking,
+      requestDescription: requests.find((item) => item.id === booking.requestId)?.serviceDescription ?? null,
+    }))
     .sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
 }
 
