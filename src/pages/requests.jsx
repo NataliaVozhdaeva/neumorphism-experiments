@@ -11,9 +11,10 @@ import Textarea from '../components/textarea';
 import Btn from '../components/button';
 import Select from '../components/select';
 import Modal from '../components/modal';
+import ChangeDeadline from '../components/changeDeadline';
 import { FALLBACK_CURRENCY, formatRange } from '../utils/currency';
 import { FREQUENCY_OPTIONS, UNIT_OPTIONS, formatSchedule, todayISO } from '../utils/schedule';
-import { ACTIVE_BOOKING_STATUSES } from '../utils/availability';
+import { ACTIVE_BOOKING_STATUSES, isBookingLocked } from '../utils/availability';
 
 import '../styles/requests.css';
 
@@ -118,7 +119,8 @@ function PartnerResponse({ item, onRespond }) {
 function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
   const navigate = useNavigate();
   const [openedBooking, setOpenedBooking] = useState(null);
-  const findActiveBooking = (bookings, partnerId) => bookings.find((b) => b.partnerId === partnerId && ACTIVE_BOOKING_STATUSES.includes(b.status));
+  const findActiveBooking = (bookings, partnerId) =>
+    bookings.find((b) => b.partnerId === partnerId && ACTIVE_BOOKING_STATUSES.includes(b.status) && b.date >= todayISO());
 
   const handleCancel = async () => {
     try {
@@ -213,10 +215,13 @@ function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
               })}
               , {openedBooking.start}–{openedBooking.end}
             </p>
-            <div className='appointment-btns-container'>
-              <Btn text='Reschedule' onClick={handleReschedule} />
-              <Btn text='Cancel appointment' className='btn-red' onClick={handleCancel} />
-            </div>
+            <ChangeDeadline date={openedBooking.date} />
+            {!isBookingLocked(openedBooking) && (
+              <div className='appointment-btns-container'>
+                <Btn text='Reschedule' onClick={handleReschedule} />
+                <Btn text='Cancel appointment' className='btn-red' onClick={handleCancel} />
+              </div>
+            )}
           </>
         )}
       </Modal>

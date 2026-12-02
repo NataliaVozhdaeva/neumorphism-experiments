@@ -10,6 +10,7 @@ import {
   SLOT_DURATION_OPTIONS,
   BREAK_OPTIONS,
   BOOKING_NOTE_MAX_LENGTH,
+  isBookingLocked,
 } from '../utils/availability';
 import { todayISO } from '../utils/schedule';
 
@@ -162,6 +163,12 @@ async function cancelBooking(id, cancelNote = '') {
   }
   if (!ACTIVE_BOOKING_STATUSES.includes(bookings[index].status)) {
     throw new ApiError('This booking is already cancelled', { status: 409 });
+  }
+  if (user.role === 'customer' && isBookingLocked(bookings[index])) {
+    throw new ApiError('You can change a booking only until midnight before the appointment day', { status: 409 });
+  }
+  if (bookings[index].date < todayISO()) {
+    throw new ApiError('Past bookings cannot be cancelled', { status: 409 });
   }
   if (cancelNote.trim().length > BOOKING_NOTE_MAX_LENGTH) {
     throw new ApiError(`The message must be ${BOOKING_NOTE_MAX_LENGTH} characters or less`, { status: 400 });

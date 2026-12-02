@@ -9,6 +9,7 @@ import { useAuth } from '../context/authContext';
 import SlotCalendar from '../components/slotCalendar';
 import OptionChips from '../components/optionChips';
 import Textarea from '../components/textarea';
+import ChangeDeadline from '../components/changeDeadline';
 import { BOOKING_NOTE_MAX_LENGTH } from '../utils/availability';
 
 import '../styles/profile.css';
@@ -94,6 +95,7 @@ function Book() {
               })}{' '}
               at {booked.start}–{booked.end}
             </p>
+            <ChangeDeadline date={booked.date} />
           </div>
         ) : (
           <>
@@ -132,6 +134,8 @@ function Book() {
                   onChange={(e) => setNote(e.target.value)}
                 />
               )}
+
+              {canBook && selected && <ChangeDeadline date={date} />}
 
               {error && <p className='scan-industry'>{error}</p>}
               {!canBook && (

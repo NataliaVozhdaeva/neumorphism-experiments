@@ -25,6 +25,10 @@ export const BOOKING_NOTE_MAX_LENGTH = 300;
 
 export const ACTIVE_BOOKING_STATUSES = ['pending', 'confirmed'];
 
+export function isBookingLocked(booking, now = new Date()) {
+  return booking.date <= now.toLocaleDateString('en-CA');
+}
+
 export function toMinutes(time) {
   const [hours, minutes] = time.split(':').map(Number);
   return hours * 60 + minutes;

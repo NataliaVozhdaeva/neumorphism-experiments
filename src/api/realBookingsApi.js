@@ -1,36 +1,66 @@
 import { request } from './realAuthApi';
 
 // Реализация на реальном бэкенде — интерфейс идентичен mockBookingsApi.js
-async function getSlots(partnerId, date) {
-  return request(`/partners/${encodeURIComponent(partnerId)}/slots?date=${encodeURIComponent(date)}`, { method: 'GET' });
+async function getSlots(partnerId, date, duration) {
+  const query = new URLSearchParams({ date, duration });
+  return request(`/partners/${encodeURIComponent(partnerId)}/slots?${query}`, { method: 'GET' });
 }
 
-async function createBooking({ partnerId, date, start, note = '' }) {
-  return request('/bookings', { body: JSON.stringify({ partnerId, date, start, note }) });
+async function createBooking({ partnerId, date, start, duration, note = '', requestId = null }) {
+  return request('/bookings', { body: JSON.stringify({ partnerId, date, start, duration, note, requestId }) });
 }
 
 async function getMyBookings() {
   return request('/bookings', { method: 'GET' });
 }
 
-async function cancelBooking(id) {
-  return request(`/bookings/${encodeURIComponent(id)}/cancel`, { method: 'PUT' });
+async function cancelBooking(id, cancelNote = '') {
+  return request(`/bookings/${encodeURIComponent(id)}/cancel`, { method: 'PUT', body: JSON.stringify({ cancelNote }) });
+}
+
+async function blockRange({ date, from, to }) {
+  return request('/partners/me/blocked-ranges', { body: JSON.stringify({ date, from, to }) });
+}
+
+async function unblockRange(id) {
+  return request(`/partners/me/blocked-ranges/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+async function blockPeriod({ from, to }) {
+  return request('/partners/me/blocked-periods', { body: JSON.stringify({ from, to }) });
+}
+
+async function unblockPeriod(id) {
+  return request(`/partners/me/blocked-periods/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 async function getMyAvailability() {
   return request('/partners/me/availability', { method: 'GET' });
 }
 
-async function blockSlot({ date, start }) {
-  return request('/partners/me/blocked-slots', { body: JSON.stringify({ date, start }) });
-}
-
-async function unblockSlot(id) {
-  return request(`/partners/me/blocked-slots/${encodeURIComponent(id)}`, { method: 'DELETE' });
-}
-
 async function saveWeekly(weekly) {
   return request('/partners/me/availability', { method: 'PUT', body: JSON.stringify({ weekly }) });
 }
 
-export const realBookingsApi = { getSlots, createBooking, getMyBookings, cancelBooking, getMyAvailability, blockSlot, unblockSlot, saveWeekly };
+async function getBookingOptions(partnerId) {
+  return request(`/partners/${encodeURIComponent(partnerId)}/booking-options`, { method: 'GET' });
+}
+
+async function saveSettings(settings) {
+  return request('/partners/me/availability', { method: 'PATCH', body: JSON.stringify(settings) });
+}
+
+export const realBookingsApi = {
+  getSlots,
+  createBooking,
+  getMyBookings,
+  cancelBooking,
+  blockRange,
+  unblockRange,
+  blockPeriod,
+  unblockPeriod,
+  getMyAvailability,
+  saveWeekly,
+  getBookingOptions,
+  saveSettings,
+};
