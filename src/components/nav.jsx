@@ -9,6 +9,7 @@ const links = [
   { to: '/help', label: 'Help' },
   { to: '/profile', label: 'Profile' },
   { to: '/schedule', label: 'Schedule', role: 'partner' },
+  { to: '/bookings', label: 'My bookings', role: 'customer' },
   { to: '/templates', label: 'Templates' },
 ];
 

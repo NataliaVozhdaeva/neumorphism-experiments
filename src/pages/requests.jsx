@@ -119,8 +119,19 @@ function PartnerResponse({ item, onRespond }) {
 function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
   const navigate = useNavigate();
   const [openedBooking, setOpenedBooking] = useState(null);
+  const [bookingError, setBookingError] = useState('');
   const findActiveBooking = (bookings, partnerId) =>
     bookings.find((b) => b.partnerId === partnerId && ACTIVE_BOOKING_STATUSES.includes(b.status) && b.date >= todayISO());
+
+  const showBookingError = (err) => {
+    setBookingError(err.message);
+    onBookingChange();
+  };
+
+  const closeBooking = () => {
+    setOpenedBooking(null);
+    setBookingError('');
+  };
 
   const handleCancel = async () => {
     try {
@@ -128,7 +139,7 @@ function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
       setOpenedBooking(null);
       onBookingChange();
     } catch (err) {
-      console.error(err);
+      showBookingError(err);
     }
   };
 
@@ -137,7 +148,7 @@ function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
       await bookingsApi.cancelBooking(openedBooking.id);
       navigate(`/book/${openedBooking.partnerId}`, { state: { requestId: openedBooking.requestId ?? item.id } });
     } catch (err) {
-      console.error(err);
+      showBookingError(err);
     }
   };
 
@@ -202,7 +213,7 @@ function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
           })}
         </ul>
       )}
-      <Modal isOpen={!!openedBooking} onClose={() => setOpenedBooking(null)}>
+      <Modal isOpen={!!openedBooking} onClose={closeBooking}>
         {openedBooking && (
           <>
             <h2 className='modal-title'>Your appointment</h2>
@@ -216,7 +227,8 @@ function MatchedPartners({ item, onGoToDeal, bookings, onBookingChange }) {
               , {openedBooking.start}–{openedBooking.end}
             </p>
             <ChangeDeadline date={openedBooking.date} />
-            {!isBookingLocked(openedBooking) && (
+            {bookingError && <p className='error'>{bookingError}</p>}
+            {!bookingError && !isBookingLocked(openedBooking) && (
               <div className='appointment-btns-container'>
                 <Btn text='Reschedule' onClick={handleReschedule} />
                 <Btn text='Cancel appointment' className='btn-red' onClick={handleCancel} />

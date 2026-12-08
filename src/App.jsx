@@ -10,6 +10,7 @@ import Templates from './pages/templates';
 import Chat from './pages/chat';
 import Scan from './pages/scan';
 import Book from './pages/book';
+import MyBookings from './pages/myBookings';
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
           <Route path='/schedule' element={<Schedule />} />
           <Route path='/scan/:id' element={<Scan />} />
           <Route path='/book/:id' element={<Book />} />
+          <Route path='/bookings' element={<MyBookings />} />
           <Route path='/templates' element={<Templates />} />
           <Route path='/chat/:id' element={<Chat />} />
         </Routes>

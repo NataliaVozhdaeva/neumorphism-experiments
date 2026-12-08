@@ -9,9 +9,13 @@ body {
 }
 
 h3,
-h2,
 p {
   margin: 0;
+  padding: 0;
+}
+
+h2 {
+  margin: 0 0 16px;
   padding: 0;
 }
 

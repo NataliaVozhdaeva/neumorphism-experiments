@@ -140,11 +140,17 @@ async function getMyBookings() {
   const field = user.role === 'partner' ? 'partnerId' : 'customerId';
 
   const requests = readRequests();
+  const users = readUsers();
+  const getName = (id) => {
+    const found = users.find((candidate) => candidate.id === id);
+    return `${found?.firstName ?? ''} ${found?.lastName ?? ''}`.trim();
+  };
 
   return readBookings()
     .filter((booking) => booking[field] === user.id)
     .map((booking) => ({
       ...booking,
+      partnerName: getName(booking.partnerId),
       requestDescription: requests.find((item) => item.id === booking.requestId)?.serviceDescription ?? null,
     }))
     .sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
