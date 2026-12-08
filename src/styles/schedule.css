@@ -48,6 +48,12 @@
   align-items: center;
 }
 
+.schedule-time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .select-weekdays .select-list {
   gap: 16px;
 }

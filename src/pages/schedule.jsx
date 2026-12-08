@@ -26,6 +26,13 @@ import '../styles/profile.css';
 import '../styles/schedule.css';
 
 const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const EMPTY_HOURS = { fromHour: '', fromMinute: '', toHour: '', toMinute: '' };
+
+function parseTime(hour, minute) {
+  if (hour === '') return null;
+  const total = Number(hour) * 60 + Number(minute);
+  return Number(minute) > 59 || total > 24 * 60 ? null : total;
+}
 
 function Schedule() {
   const { user } = useAuth();
@@ -40,14 +47,14 @@ function Schedule() {
   const [bookings, setBookings] = useState([]);
   const [error, setError] = useState('');
   const [selectedDuration, setSelectedDuration] = useState(null);
-  const [hours, setHours] = useState(Object.fromEntries(WEEK.map((day) => [day, { from: '', to: '' }])));
+  const [hours, setHours] = useState(Object.fromEntries(WEEK.map((day) => [day, EMPTY_HOURS])));
 
   const weekdayOptions = WEEK.map((weekday) => ({ value: weekday, label: weekday }));
 
   const handleHoursChange = (field, value) => {
     setHours((prev) => ({
       ...prev,
-      [daySchedule]: { ...prev[daySchedule], [field]: value },
+      [daySchedule]: { ...prev[daySchedule], [field]: value.replace(/\D/g, '') },
     }));
   };
 
@@ -55,17 +62,18 @@ function Schedule() {
     e.preventDefault();
     setError('');
 
-    const from = Number(hours[daySchedule].from);
-    const to = Number(hours[daySchedule].to);
-    if (hours[daySchedule].from === '' || hours[daySchedule].to === '' || from >= to || to > 24) {
-      setError('Enter working hours: "from" must be earlier than "to"');
+    const { fromHour, fromMinute, toHour, toMinute } = hours[daySchedule];
+    const from = parseTime(fromHour, fromMinute);
+    const to = parseTime(toHour, toMinute);
+    if (from === null || to === null || from >= to) {
+      setError('Enter working hours: hours 0–24, minutes 0–59, "from" earlier than "to"');
       return;
     }
 
     try {
       const key = WEEK_DAYS[WEEK.indexOf(daySchedule)];
       const daysToWorkWith = applyTo === 'wholeweek' ? WEEK_DAYS : applyTo === 'weekdays' ? WORK_DAYS : [key];
-      const newSlot = { from: toTime(from * 60), to: toTime(to * 60) };
+      const newSlot = { from: toTime(from), to: toTime(to) };
 
       const conflictDay = daysToWorkWith.find((day) =>
         (availability.weekly[day] ?? []).some((slot) => newSlot.from < slot.to && slot.from < newSlot.to),
@@ -87,7 +95,7 @@ function Schedule() {
       setAvailability(updated);
       setDaySchedule('');
       setApplyTo('none');
-      setHours((prev) => ({ ...prev, [daySchedule]: { from: '', to: '' } }));
+      setHours((prev) => ({ ...prev, [daySchedule]: EMPTY_HOURS }));
     } catch (err) {
       setError(err.message);
     }
@@ -264,25 +272,49 @@ function Schedule() {
                       {daySchedule && (
                         <>
                           <div className='schedule-input-wrapper'>
-                            <Input
-                              className='schedule-input'
-                              type='text'
-                              placeholder='From'
-                              min='0'
-                              max='24'
-                              value={hours[daySchedule].from}
-                              onChange={(e) => handleHoursChange('from', e.target.value)}
-                            />
+                            <div className='schedule-time'>
+                              <Input
+                                className='schedule-input'
+                                inputMode='numeric'
+                                maxLength={2}
+                                placeholder='HH'
+                                aria-label='From hours'
+                                value={hours[daySchedule].fromHour}
+                                onChange={(e) => handleHoursChange('fromHour', e.target.value)}
+                              />
+                              <span>:</span>
+                              <Input
+                                className='schedule-input'
+                                inputMode='numeric'
+                                maxLength={2}
+                                placeholder='MM'
+                                aria-label='From minutes'
+                                value={hours[daySchedule].fromMinute}
+                                onChange={(e) => handleHoursChange('fromMinute', e.target.value)}
+                              />
+                            </div>
                             <span> — </span>
-                            <Input
-                              className='schedule-input'
-                              type='text'
-                              placeholder='To'
-                              min='0'
-                              max='24'
-                              value={hours[daySchedule].to}
-                              onChange={(e) => handleHoursChange('to', e.target.value)}
-                            />
+                            <div className='schedule-time'>
+                              <Input
+                                className='schedule-input'
+                                inputMode='numeric'
+                                maxLength={2}
+                                placeholder='HH'
+                                aria-label='To hours'
+                                value={hours[daySchedule].toHour}
+                                onChange={(e) => handleHoursChange('toHour', e.target.value)}
+                              />
+                              <span>:</span>
+                              <Input
+                                className='schedule-input'
+                                inputMode='numeric'
+                                maxLength={2}
+                                placeholder='MM'
+                                aria-label='To minutes'
+                                value={hours[daySchedule].toMinute}
+                                onChange={(e) => handleHoursChange('toMinute', e.target.value)}
+                              />
+                            </div>
                           </div>
                           <div className='checkbox-container'>
                             <label className='everyDayCheckbox-label schedule-hint'>
@@ -362,9 +394,7 @@ function Schedule() {
                   />
                 </>
               )}
-              {availability && !dayPeriod && (
-                <Btn className='time-off-btn' text='Block whole day' onClick={() => handleBlockPeriod(date, date)} />
-              )}
+              {availability && !dayPeriod && <Btn className='time-off-btn' text='Block whole day' onClick={() => handleBlockPeriod(date, date)} />}
               {availability && !dayPeriod && offeredDurations.length > 1 && (
                 <OptionChips
                   options={offeredDurations.map((item) => ({ value: item, label: `${item} min` }))}
