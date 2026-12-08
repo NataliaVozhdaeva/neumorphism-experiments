@@ -29,6 +29,17 @@ function BookingInfo({ booking, onCancel }) {
     <div className='booking-info'>
       <dl className='profile-details'>
         <div className='profile-row'>
+          <dt>Date</dt>
+          <dd>
+            {new Date(`${booking.date}T00:00`).toLocaleDateString('en-US', {
+              weekday: 'short',
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            })}
+          </dd>
+        </div>
+        <div className='profile-row'>
           <dt>Time</dt>
           <dd>
             {booking.start}–{booking.end}

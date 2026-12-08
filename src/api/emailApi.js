@@ -4,6 +4,7 @@ const TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
 const PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 const TEST_RECIPIENT = import.meta.env.VITE_EMAIL_TEST_RECIPIENT;
 const SEND_INTERVAL_MS = 1100;
+const EMAIL_ENABLED = false;
 
 const isConfigured = Boolean(SERVICE_ID && TEMPLATE_ID && PUBLIC_KEY);
 
@@ -12,7 +13,7 @@ let queue = Promise.resolve();
 async function deliver({ to, subject, message }) {
   const recipient = TEST_RECIPIENT || to;
 
-  if (!isConfigured || !recipient || recipient.endsWith('@example.com')) {
+  if (!EMAIL_ENABLED || !isConfigured || !recipient || recipient.endsWith('@example.com')) {
     console.info(`[email not sent]\nTo: ${to}\nSubject: ${subject}\n\n${message}`);
     return;
   }

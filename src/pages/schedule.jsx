@@ -22,6 +22,7 @@ import {
   SLOT_DURATION_OPTIONS,
   BREAK_OPTIONS,
 } from '../utils/availability';
+import { todayISO } from '../utils/schedule';
 import '../styles/profile.css';
 import '../styles/schedule.css';
 
@@ -41,6 +42,7 @@ function Schedule() {
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [openedBookings, setOpenedBookings] = useState([]);
+  const [bookingsNotice, setBookingsNotice] = useState('');
   const [applyTo, setApplyTo] = useState('none');
   const [daySchedule, setDaySchedule] = useState('');
   const [availability, setAvailability] = useState(null);
@@ -105,6 +107,20 @@ function Schedule() {
     setError('');
 
     try {
+      const conflicts = bookings.filter(
+        (booking) =>
+          ACTIVE_BOOKING_STATUSES.includes(booking.status) &&
+          booking.date >= todayISO() &&
+          WEEK_DAYS[new Date(`${booking.date}T00:00`).getDay()] === key &&
+          toMinutes(booking.start) < toMinutes(slot.to) &&
+          toMinutes(booking.end) > toMinutes(slot.from),
+      );
+      if (conflicts.length > 0) {
+        setBookingsNotice('You have bookings during these hours. Cancel them before removing the hours.');
+        setOpenedBookings(conflicts);
+        return;
+      }
+
       const remainingSlots = availability.weekly[key].filter((item) => item.from !== slot.from);
       const updated = await bookingsApi.saveWeekly({ [key]: remainingSlots });
       setAvailability(updated);
@@ -421,7 +437,11 @@ function Schedule() {
                         key={slot}
                         text={label}
                         className={isBooked ? 'btn-red' : isBlocked ? '' : 'btn-green'}
-                        onClick={() => (isBooked ? setOpenedBookings(slotBookings) : handleToggle(slot, blockedRanges))}
+                        onClick={() => {
+                          if (!isBooked) return handleToggle(slot, blockedRanges);
+                          setBookingsNotice('');
+                          setOpenedBookings(slotBookings);
+                        }}
                       />
                     );
                   })}
@@ -432,6 +452,7 @@ function Schedule() {
             </SlotCalendar>
             <Modal className='schedule-modal' isOpen={openedBookings.length > 0} onClose={() => setOpenedBookings([])}>
               <h2 className='modal-title'>Booking details</h2>
+              {bookingsNotice && <p className='error'>{bookingsNotice}</p>}
               {openedBookings.map((booking) => (
                 <BookingInfo key={booking.id} booking={booking} onCancel={handleCancelBooking} />
               ))}
